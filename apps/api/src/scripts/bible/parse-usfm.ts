@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEFAULT_TRANSLATION_CODE } from '../../modules/bible/bible.constants.js';
 import { bookPosition, CANONICAL_ORDER, testamentOf } from '../../modules/bible/book-catalog.js';
-import { versesDir, type BibleIndex } from '../../modules/bible/data/bible-files.js';
+import { versesDir, type BibleIndex } from '../../modules/bible/files/bible-files.js';
 import { findStructuralIssues, parseUsfmBook, type ParsedBook } from '../../modules/bible/usfm/usfm-parser.js';
 
 const logger = new Logger('ParseUsfm');

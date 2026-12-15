@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENRICHMENT_PROMPT_VERSION } from '../../ai/prompts/passage-enrichment.prompt.js';
-import { enrichmentDir, loadBook, loadIndex, verseCountsOf } from '../../modules/bible/data/bible-files.js';
+import { enrichmentDir, loadBook, loadIndex, verseCountsOf } from '../../modules/bible/files/bible-files.js';
 import { mergeBookEnrichment } from '../../modules/bible/enrichment/enrichment-merge.js';
 import {
   bookEnrichmentSchema,

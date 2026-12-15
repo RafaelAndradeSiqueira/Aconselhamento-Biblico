@@ -4,7 +4,7 @@ import { In } from 'typeorm';
 import { parseEnv } from '../../config/env.js';
 import { createDataSource } from '../../database/data-source.js';
 import { passageId } from '../../modules/bible/bible.constants.js';
-import { loadBook, loadEnrichments, loadIndex, verseCountsOf } from '../../modules/bible/data/bible-files.js';
+import { loadBook, loadEnrichments, loadIndex, verseCountsOf } from '../../modules/bible/files/bible-files.js';
 import { validateBookEnrichment } from '../../modules/bible/enrichment/enrichment.schema.js';
 import { BibleBook, BibleChapter, BiblePassage, BibleTranslation, BibleVerse } from '../../modules/bible/entities/index.js';
 

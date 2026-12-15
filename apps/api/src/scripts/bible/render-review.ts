@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { loadBook, loadEnrichments, loadIndex } from '../../modules/bible/data/bible-files.js';
+import { loadBook, loadEnrichments, loadIndex } from '../../modules/bible/files/bible-files.js';
 import type { PassageEnrichment } from '../../modules/bible/enrichment/enrichment.schema.js';
 import { passageId } from '../../modules/bible/bible.constants.js';
 import { THEMES } from '../../modules/bible/themes.js';
