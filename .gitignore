@@ -1,0 +1,22 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Downloads originais (reprodutíveis a partir da fonte)
+data/raw/
+
+.DS_Store
+tmp/
+
+# Partes do enriquecimento em paralelo (o resultado final fica em enrichment/<LIVRO>.json)
+data/bible/enrichment/_parts/
+data
+docs

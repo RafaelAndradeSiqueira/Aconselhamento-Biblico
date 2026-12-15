@@ -1,0 +1,42 @@
+{
+  "name": "aconselhamento-biblico",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "corepack pnpm -r run build",
+    "typecheck": "corepack pnpm -r run typecheck",
+    "test": "corepack pnpm -r run test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "dev:api": "corepack pnpm --filter @bible/api run dev",
+    "dev:web": "corepack pnpm --filter @bible/web run dev",
+    "db:migrate": "corepack pnpm --filter @bible/api run db:migrate",
+    "bible:parse": "corepack pnpm --filter @bible/api run bible:parse",
+    "bible:validate": "corepack pnpm --filter @bible/api run bible:validate",
+    "bible:review": "corepack pnpm --filter @bible/api run bible:review",
+    "bible:review:sample": "corepack pnpm --filter @bible/api run bible:review:sample",
+    "bible:embed": "corepack pnpm --filter @bible/api run bible:embed",
+    "bible:eval": "corepack pnpm --filter @bible/api run bible:eval",
+    "counseling:try": "corepack pnpm --filter @bible/api run counseling:try --",
+    "users:promote": "corepack pnpm --filter @bible/api run users:promote --",
+    "mail:test": "corepack pnpm --filter @bible/api run mail:test --",
+    "bible:import": "corepack pnpm --filter @bible/api run bible:import"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.10.1",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

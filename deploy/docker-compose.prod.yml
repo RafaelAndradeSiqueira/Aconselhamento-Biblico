@@ -1,0 +1,46 @@
+name: aconselhamento-biblico
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bible
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: bible
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U bible -d bible']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: aconselhamento-api
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    env_file: ../.env
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: aconselhamento-web
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+      args:
+        WEB_BASE: ${WEB_BASE:-/}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - '127.0.0.1:${WEB_HOST_PORT:-8091}:80'
+
+volumes:
+  pgdata:
