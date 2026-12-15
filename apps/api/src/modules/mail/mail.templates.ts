@@ -2,10 +2,10 @@ import type { MailMessage } from './mail.service.js';
 
 const SIGNATURE = '\n\nAconselhamento Bíblico: projeto pessoal, gratuito e sem fins comerciais, sem vínculo com a Convenção Batista Brasileira.';
 
-export const verifyEmailMail = (to: string, name: string, link: string): MailMessage => ({
+export const verifyEmailMail = (to: string, link: string): MailMessage => ({
   to,
   subject: 'Confirme seu e-mail',
-  text: `Olá, ${name}!\n\nPara ativar sua conta, confirme seu e-mail neste link (válido por 24 horas):\n${link}\n\nSe não foi você que se cadastrou, ignore esta mensagem.${SIGNATURE}`,
+  text: `Olá!\n\nPara ativar sua conta, confirme seu e-mail neste link (válido por 24 horas):\n${link}\n\nSe não foi você que se cadastrou, ignore esta mensagem.${SIGNATURE}`,
 });
 
 export const accountExistsMail = (to: string, name: string, loginLink: string, resetLink: string): MailMessage => ({

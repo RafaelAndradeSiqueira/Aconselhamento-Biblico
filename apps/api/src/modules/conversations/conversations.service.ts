@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, type Repository } from 'typeorm';
+import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { DATA_CIPHER, type DataCipher } from '../../common/security/data-cipher.js';
 import { CounselingService } from '../counseling/counseling.service.js';
 import type { CounselingResult } from '../counseling/graph/counseling.state.js';
@@ -32,7 +32,7 @@ export class ConversationsService {
   private async own(userId: string, id: string): Promise<Conversation> {
     const conversation = await this.conversations.findOneBy({ id, userId });
 
-    if (!conversation) throw new NotFoundException('Conversa não encontrada.');
+    if (!conversation) throw new NotFoundException('Conversa nÃ£o encontrada.');
 
     return conversation;
   }
@@ -43,7 +43,7 @@ export class ConversationsService {
       [userId],
     )) as Array<{ total: number }>;
 
-    if (row!.total) throw new ConflictException('Ainda estou preparando uma resposta para você. Aguarde ela ficar pronta.');
+    if (row!.total) throw new ConflictException('Ainda estou preparando uma resposta para vocÃª. Aguarde ela ficar pronta.');
   }
 
   async list(userId: string): Promise<ConversationListDto> {
@@ -98,11 +98,18 @@ export class ConversationsService {
     };
   }
 
-  async start(userId: string, message: string): Promise<ConversationDetailDto> {
-    await this.usage.assertCanStartConversation(userId);
-    await this.assertNothingProcessing(userId);
+  private withUserLock<T>(userId: string, work: (manager: EntityManager) => Promise<T>): Promise<T> {
+    return this.dataSource.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [userId]);
 
-    const { conversationId, assistantId } = await this.dataSource.transaction(async (manager) => {
+      return work(manager);
+    });
+  }
+
+  async start(userId: string, message: string): Promise<ConversationDetailDto> {
+    const { conversationId, assistantId } = await this.withUserLock(userId, async (manager) => {
+      await this.usage.assertCanStartConversation(userId);
+      await this.assertNothingProcessing(userId);
       const conversation = await manager.save(Conversation, manager.create(Conversation, { userId }));
 
       await manager.insert(Message, { conversationId: conversation.id, position: 1, role: 'user', contentEnc: this.cipher.encrypt(message) });
@@ -125,17 +132,16 @@ export class ConversationsService {
     const last = messages.at(-1);
 
     if (messages.some((item) => item.status === 'processing')) throw new ConflictException('Aguarde a resposta anterior ficar pronta.');
-    if (last?.status === 'error') throw new ConflictException('A última resposta falhou. Use "Tentar de novo" antes de enviar outra mensagem.');
+    if (last?.status === 'error') throw new ConflictException('A Ãºltima resposta falhou. Use "Tentar de novo" antes de enviar outra mensagem.');
 
     if (messages.filter((item) => item.role === 'user').length >= MAX_USER_MESSAGES) {
-      throw new ConflictException(`Esta conversa já chegou ao limite de ${MAX_USER_MESSAGES} mensagens. Você pode começar uma nova conversa.`);
+      throw new ConflictException(`Esta conversa jÃ¡ chegou ao limite de ${MAX_USER_MESSAGES} mensagens. VocÃª pode comeÃ§ar uma nova conversa.`);
     }
 
-    await this.usage.assertMonthlyCap();
-    await this.assertNothingProcessing(userId);
-
     const position = (last?.position ?? 0) + 1;
-    const assistantId = await this.dataSource.transaction(async (manager) => {
+    const assistantId = await this.withUserLock(userId, async (manager) => {
+      await this.usage.assertMonthlyCap();
+      await this.assertNothingProcessing(userId);
       await manager.insert(Message, { conversationId: id, position, role: 'user', contentEnc: this.cipher.encrypt(message) });
       const assistant = await manager.save(
         Message,
@@ -156,10 +162,12 @@ export class ConversationsService {
     await this.own(userId, id);
     const last = await this.messages.findOne({ where: { conversationId: id }, order: { position: 'DESC' } });
 
-    if (!last || last.role !== 'assistant' || last.status !== 'error') throw new ConflictException('Não há resposta com erro para tentar de novo.');
-    await this.usage.assertMonthlyCap();
-    await this.assertNothingProcessing(userId);
-    await this.messages.update(last.id, { status: 'processing', stage: 'triagem', completedAt: null });
+    if (!last || last.role !== 'assistant' || last.status !== 'error') throw new ConflictException('NÃ£o hÃ¡ resposta com erro para tentar de novo.');
+    await this.withUserLock(userId, async (manager) => {
+      await this.usage.assertMonthlyCap();
+      await this.assertNothingProcessing(userId);
+      await manager.update(Message, last.id, { status: 'processing', stage: 'triagem', completedAt: null });
+    });
     this.runner.enqueue({ assistantMessageId: last.id, usageEventId: await this.usage.start(userId, 'followup', last.id) });
 
     return this.get(userId, id);
@@ -168,6 +176,6 @@ export class ConversationsService {
   async remove(userId: string, id: string): Promise<void> {
     const result = await this.conversations.delete({ id, userId });
 
-    if (!result.affected) throw new NotFoundException('Conversa não encontrada.');
+    if (!result.affected) throw new NotFoundException('Conversa nÃ£o encontrada.');
   }
 }

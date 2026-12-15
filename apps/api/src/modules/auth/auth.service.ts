@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, MoreThan, type Repository } from 'typeorm';
+import { IsNull, type Repository } from 'typeorm';
 import { parseEnv } from '../../config/env.js';
 import { hashPassword, verifyPassword } from '../../common/security/passwords.js';
 import { generateToken, hashToken } from '../../common/security/tokens.js';
@@ -43,17 +43,24 @@ export class AuthService {
   private async issueToken(userId: string, purpose: UserTokenPurpose) {
     const token = generateToken();
 
-    await this.tokens.update({ userId, purpose, usedAt: IsNull() }, { usedAt: new Date() });
+    await this.revokeTokens(userId, purpose);
     await this.tokens.insert({ userId, purpose, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + TOKEN_TTL_MS[purpose]) });
 
     return token;
   }
 
-  private async consumeToken(token: string, purpose: UserTokenPurpose): Promise<UserToken> {
-    const record = await this.tokens.findOneBy({ tokenHash: hashToken(token), purpose, usedAt: IsNull(), expiresAt: MoreThan(new Date()) });
+  private async revokeTokens(userId: string, purpose: UserTokenPurpose) {
+    await this.tokens.update({ userId, purpose, usedAt: IsNull() }, { usedAt: new Date() });
+  }
+
+  private async consumeToken(token: string, purpose: UserTokenPurpose): Promise<{ userId: string }> {
+    const [rows] = (await this.tokens.query(
+      `UPDATE user_tokens SET used_at = now() WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > now() RETURNING user_id AS "userId"`,
+      [hashToken(token), purpose],
+    )) as [Array<{ userId: string }>, number];
+    const record = rows[0];
 
     if (!record) throw new BadRequestException(INVALID_LINK);
-    await this.tokens.update(record.id, { usedAt: new Date() });
 
     return record;
   }
@@ -75,7 +82,7 @@ export class AuthService {
     });
     const token = await this.issueToken(user.id, 'verify_email');
 
-    await this.mail.send(verifyEmailMail(user.email, user.name, this.link('/confirmar-email', token)));
+    await this.mail.send(verifyEmailMail(user.email, this.link('/confirmar-email', token)));
   }
 
   async verifyEmail(token: string): Promise<void> {
@@ -90,7 +97,7 @@ export class AuthService {
     if (!user || user.emailVerifiedAt || user.disabledAt) return;
     const token = await this.issueToken(user.id, 'verify_email');
 
-    await this.mail.send(verifyEmailMail(user.email, user.name, this.link('/confirmar-email', token)));
+    await this.mail.send(verifyEmailMail(user.email, this.link('/confirmar-email', token)));
   }
 
   async login(email: string, password: string): Promise<{ token: string; user: User }> {
@@ -119,6 +126,7 @@ export class AuthService {
   async resetPassword(token: string, password: string): Promise<void> {
     const record = await this.consumeToken(token, 'reset_password');
 
+    if ((await this.users.findById(record.userId))?.disabledAt) throw new BadRequestException(INVALID_LINK);
     await this.users.update(record.userId, { passwordHash: await hashPassword(password), emailVerifiedAt: new Date() });
     await this.sessions.revokeAll(record.userId);
   }
@@ -128,6 +136,7 @@ export class AuthService {
 
     if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) throw new BadRequestException('A senha atual está incorreta.');
     await this.users.update(userId, { passwordHash: await hashPassword(newPassword) });
+    await this.revokeTokens(userId, 'reset_password');
     await this.sessions.revokeAll(userId, sessionId);
   }
 
