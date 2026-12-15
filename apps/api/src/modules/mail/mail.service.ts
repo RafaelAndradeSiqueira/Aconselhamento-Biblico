@@ -36,7 +36,15 @@ export class MailService {
 
   async send(message: MailMessage): Promise<void> {
     try {
-      await this.transporter.sendMail({ from: this.from, to: message.to, subject: message.subject, text: message.text, html: toHtml(message.text) });
+      const info = await this.transporter.sendMail({
+        from: this.from,
+        to: message.to,
+        subject: message.subject,
+        text: message.text,
+        html: toHtml(message.text),
+      });
+
+      this.logger.log(`E-mail "${message.subject}" aceito pelo SMTP: ${info.messageId} (${info.response})`);
     } catch (error) {
       this.logger.error(`Falha ao enviar e-mail "${message.subject}": ${(error as Error).message}`);
     }
